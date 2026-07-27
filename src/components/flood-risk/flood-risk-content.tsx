@@ -1,14 +1,14 @@
 "use client";
 
 import { Clock, Layers, MapPin, TrendingUp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { RiskBadge } from "@/components/dashboard/risk-badge";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { FloodMapDynamic } from "@/components/map/flood-map-dynamic";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useI18n } from "@/lib/i18n/context";
-import { floodZones } from "@/lib/mock-data";
+import { getFloodZones } from "@/lib/api";
 import type { FloodZone, RiskLevel } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -23,15 +23,44 @@ const riskColors: Record<RiskLevel, string> = {
 
 export function FloodRiskContent() {
   const { t } = useI18n();
+
+  // State Management
+  const [zones, setZones] = useState<FloodZone[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [selectedLevels, setSelectedLevels] = useState<RiskLevel[]>(ALL_LEVELS);
-  const [selectedZone, setSelectedZone] = useState<FloodZone | null>(
-    floodZones[0]
-  );
+  const [selectedZone, setSelectedZone] = useState<FloodZone | null>(null);
   const [showPopulation, setShowPopulation] = useState(true);
 
+  // Lifecycle: Fetch data dari API Express saat komponen dimuat
+  useEffect(() => {
+    getFloodZones()
+      .then((data) => {
+        // Trik Industri: Memetakan _id dari MongoDB ke properti id agar cocok dengan TypeScript frontend
+        const mappedData = data.map((item: any) => ({
+          ...item,
+          id: item._id || item.id,
+        }));
+        setZones(mappedData);
+
+        // Pilih zona pertama sebagai default detail jika data tersedia
+        if (mappedData.length > 0) {
+          setSelectedZone(mappedData[0]);
+        }
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Fetch flood zones error:", err);
+        setError(err.message || "Gagal menghubungkan ke server API");
+        setLoading(false);
+      });
+  }, []);
+
+  // Filter zona secara dinamis berdasarkan state `zones` dari API
   const filteredZones = useMemo(
-    () => floodZones.filter((z) => selectedLevels.includes(z.riskLevel)),
-    [selectedLevels]
+    () => zones.filter((z) => selectedLevels.includes(z.riskLevel)),
+    [zones, selectedLevels]
   );
 
   const toggleLevel = (level: RiskLevel) => {
@@ -42,6 +71,31 @@ export function FloodRiskContent() {
     );
   };
 
+  // UI State: Loading
+  if (loading) {
+    return (
+      <DashboardShell title={t.floodRisk.title} description={t.floodRisk.description}>
+        <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+          <Clock className="mr-2 h-4 w-4 animate-spin" />
+          Memuat data peta & zona banjir dari database...
+        </div>
+      </DashboardShell>
+    );
+  }
+
+  // UI State: Error
+  if (error) {
+    return (
+      <DashboardShell title={t.floodRisk.title} description={t.floodRisk.description}>
+        <div className="flex h-64 flex-col items-center justify-center gap-2 text-sm text-danger">
+          <Clock className="h-6 w-6" />
+          <p className="font-semibold">Gagal Memuat Data</p>
+          <p className="text-xs text-muted-foreground">{error}</p>
+        </div>
+      </DashboardShell>
+    );
+  }
+
   return (
     <DashboardShell
       title={t.floodRisk.title}
@@ -50,7 +104,7 @@ export function FloodRiskContent() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5" />
-          {t.common.lastUpdated}: 2 {t.common.minutesAgo}
+          {t.common.lastUpdated}: {new Date().toLocaleTimeString()}
         </div>
         <Badge variant="secondary">
           {filteredZones.length} {t.common.zones}
@@ -97,6 +151,7 @@ export function FloodRiskContent() {
             </CardContent>
           </Card>
 
+          {/* Interactive Map */}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base">

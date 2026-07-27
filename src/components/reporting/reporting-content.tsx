@@ -1,7 +1,7 @@
 "use client";
 
-import { Clock, MapPin, Plus } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, Clock, MapPin, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { RiskBadge } from "@/components/dashboard/risk-badge";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toast } from "@/components/ui/toast";
 import { useI18n } from "@/lib/i18n/context";
-import { citizenReports as initialReports } from "@/lib/mock-data";
+import { getReports, createReport } from "@/lib/api";
 import type { CitizenReport } from "@/types";
 
 const statusVariant: Record<
@@ -27,37 +27,101 @@ const statusVariant: Record<
 
 export function ReportingContent() {
   const { t, locale } = useI18n();
-  const [reports, setReports] = useState<CitizenReport[]>(initialReports);
+
+  // State Management
+  const [reports, setReports] = useState<CitizenReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [showToast, setShowToast] = useState(false);
   const [newReportId, setNewReportId] = useState("");
   const [activeTab, setActiveTab] = useState("reports");
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  // Lifecycle: Fetch data laporan dari API Express saat komponen dimuat
+  useEffect(() => {
+    getReports()
+      .then((data) => {
+        // Map _id dari MongoDB ke id frontend
+        const mappedData = data.map((item: any) => ({
+          ...item,
+          id: item._id || item.id,
+        }));
+        setReports(mappedData);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Fetch reports error:", err);
+        setError(err.message || "Gagal menghubungkan ke server API");
+        setLoading(false);
+      });
+  }, []);
+
+  // Handler Kirim Laporan Baru (POST ke MongoDB via Backend API)
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setIsSubmitting(true);
+
     const form = e.currentTarget;
     const title = (form.elements.namedItem("title") as HTMLInputElement).value;
-    const category = (form.elements.namedItem("category") as HTMLInputElement)
-      .value;
-    const location = (form.elements.namedItem("location") as HTMLInputElement)
-      .value;
+    const category = (form.elements.namedItem("category") as HTMLInputElement).value;
+    const location = (form.elements.namedItem("location") as HTMLInputElement).value;
 
-    const id = `CR-${2850 + reports.length}`;
-    const newReport: CitizenReport = {
-      id,
+    const newReportData = {
       title: title || "New flood incident report",
       category: category || "Flooding",
-      status: "pending",
       location: location || "Jakarta",
-      reportedAt: new Date().toISOString(),
-      priority: "moderate",
+      priority: "moderate", // Backend otomatis set status 'pending' dan timestamp reportedAt
     };
 
-    setReports((prev) => [newReport, ...prev]);
-    setNewReportId(id);
-    setShowToast(true);
-    setActiveTab("reports");
-    form.reset();
+    try {
+      // 1. Simpan ke MongoDB lewat Express API
+      const savedReport = await createReport(newReportData);
+
+      // 2. Map _id ke id
+      const mappedNewReport = {
+        ...savedReport,
+        id: savedReport._id || savedReport.id,
+      };
+
+      // 3. Masukkan ke state lokal agar daftar laporan langsung bertambah tanpa reload
+      setReports((prev) => [mappedNewReport, ...prev]);
+      setNewReportId(mappedNewReport.id);
+      setShowToast(true);
+      setActiveTab("reports");
+      form.reset();
+    } catch (err: any) {
+      console.error(err);
+      alert("Gagal mengirim laporan: " + err.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
+
+  // UI State: Loading
+  if (loading) {
+    return (
+      <DashboardShell title={t.reporting.title} description={t.reporting.description}>
+        <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+          <Clock className="mr-2 h-4 w-4 animate-spin" />
+          Memuat data laporan warga dari database...
+        </div>
+      </DashboardShell>
+    );
+  }
+
+  // UI State: Error
+  if (error) {
+    return (
+      <DashboardShell title={t.reporting.title} description={t.reporting.description}>
+        <div className="flex h-64 flex-col items-center justify-center gap-2 text-sm text-danger">
+          <AlertTriangle className="h-6 w-6" />
+          <p className="font-semibold">Gagal Memuat Data</p>
+          <p className="text-xs text-muted-foreground">{error}</p>
+        </div>
+      </DashboardShell>
+    );
+  }
 
   return (
     <>
@@ -86,46 +150,52 @@ export function ReportingContent() {
 
           <TabsContent value="reports">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {reports.map((report) => (
-                <Card
-                  key={report.id}
-                  className={
-                    report.id === newReportId
-                      ? "ring-2 ring-success ring-offset-2"
-                      : undefined
-                  }
-                >
-                  <CardContent className="p-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {report.id}
-                      </span>
-                      <RiskBadge level={report.priority} />
-                    </div>
-                    <h3 className="mt-2 font-semibold text-foreground">
-                      {report.title}
-                    </h3>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <Badge variant="outline">{report.category}</Badge>
-                      <Badge variant={statusVariant[report.status]}>
-                        {t.status[report.status]}
-                      </Badge>
-                    </div>
-                    <div className="mt-3 space-y-1 text-xs text-muted-foreground">
-                      <div className="flex items-center gap-1">
-                        <MapPin className="h-3 w-3" aria-hidden="true" />
-                        {report.location}
+              {reports.length === 0 ? (
+                <div className="col-span-full p-8 text-center text-sm text-muted-foreground">
+                  Belum ada laporan dari warga.
+                </div>
+              ) : (
+                reports.map((report) => (
+                  <Card
+                    key={report.id}
+                    className={
+                      report.id === newReportId
+                        ? "ring-2 ring-success ring-offset-2"
+                        : undefined
+                    }
+                  >
+                    <CardContent className="p-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-mono text-[10px] text-muted-foreground truncate max-w-[150px]">
+                          {report.id}
+                        </span>
+                        <RiskBadge level={report.priority} />
                       </div>
-                      <div className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" aria-hidden="true" />
-                        {new Date(report.reportedAt).toLocaleString(
-                          locale === "id" ? "id-ID" : "en-US"
-                        )}
+                      <h3 className="mt-2 font-semibold text-foreground">
+                        {report.title}
+                      </h3>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Badge variant="outline">{report.category}</Badge>
+                        <Badge variant={statusVariant[report.status] || "secondary"}>
+                          {t.status[report.status] || report.status}
+                        </Badge>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                      <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+                        <div className="flex items-center gap-1">
+                          <MapPin className="h-3 w-3" aria-hidden="true" />
+                          {report.location}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" aria-hidden="true" />
+                          {new Date(report.reportedAt).toLocaleString(
+                            locale === "id" ? "id-ID" : "en-US"
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
             </div>
           </TabsContent>
 
@@ -178,7 +248,9 @@ export function ReportingContent() {
                       placeholder={t.reporting.descriptionPlaceholder}
                     />
                   </div>
-                  <Button type="submit">{t.reporting.submitBtn}</Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Mengirim..." : t.reporting.submitBtn}
+                  </Button>
                 </form>
               </CardContent>
             </Card>
