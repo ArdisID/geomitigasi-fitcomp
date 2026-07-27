@@ -1,36 +1,113 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Geomitigasi - Portal Manajemen Risiko Banjir
 
-## Getting Started
+Geomitigasi adalah platform portal informasi geografis (GIS) dan dashboard manajemen risiko bencana yang difokuskan pada mitigasi bencana banjir (Flood Risk Management). Aplikasi ini dirancang untuk membantu instansi penanggulangan bencana (seperti BPBD) atau pemerintah daerah dalam memetakan zona risiko, memantau infrastruktur penahan banjir, serta mengelola laporan dari warga secara real-time.
 
-First, run the development server:
+Aplikasi ini dibangun menggunakan arsitektur **MERN Stack** (MongoDB, Express, React/Next.js, Node.js).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## 🚀 Fitur Utama
+
+- **Interactive Flood Map (GIS):** Pemetaan zona banjir secara interaktif dengan indikasi tingkat risiko bahaya (low, moderate, high, critical) menggunakan Leaflet Map.
+- **Real-time Early Warning System (Alerts):** Peringatan dini otomatis jika ketinggian air melebihi ambang batas aman beserta aksi tanggap darurat yang direkomendasikan.
+- **Infrastructure Asset Monitoring:** Pemantauan status kesehatan infrastruktur vital (stasiun pompa, tanggul, kolam retensi, jaringan drainase).
+- **Citizen Incident Reporting:** Manajemen sistem pelaporan insiden langsung dari warga mulai dari status *pending* hingga penanganan selesai (*resolved*).
+- **Dynamic Stats & Analytics Dashboard:** Visualisasi metrik populasi terdampak, persentase persebaran risiko, dan diagram tren banjir.
+
+---
+
+## 🛠️ Tech Stack
+
+### Frontend (Client)
+- **Framework:** Next.js (App Router)
+- **Styling:** Tailwind CSS & Radix UI (Shadcn)
+- **Maps:** Leaflet & React Leaflet
+- **Charts:** Recharts
+- **Iconography:** Lucide Icons
+
+### Backend (Server) & Database
+- **Runtime:** Node.js
+- **Framework:** Express.js
+- **Database:** MongoDB (Local / Atlas)
+- **ODM:** Mongoose
+
+---
+
+## 📂 Struktur Project
+
+```text
+geomitigasi-fitcomp/
+├── backend/                  # SERVER SIDE (Express + MongoDB)
+│   ├── config/               # Konfigurasi database
+│   ├── models/               # Schema Mongoose (Database blueprint)
+│   ├── routes/               # API Endpoints
+│   ├── .env                  # Environment backend (dihilangkan di Git)
+│   ├── seeder.js             # Script suntik data dummy awal
+│   └── server.js             # Entrypoint server Express
+│
+├── src/                      # CLIENT SIDE (Next.js Frontend)
+│   ├── app/                  # Router halaman Next.js
+│   ├── components/           # Komponen UI/UX
+│   ├── lib/                  # Logika utilitas & API connector (api.ts)
+│   └── types/                # Definisi tipe data TypeScript
+│
+└── .env.local                # Environment frontend (dihilangkan di Git)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## ⚙️ Setup & Instalasi Lokal
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Prerequisites
+Pastikan Anda sudah menginstal:
+- [Node.js](https://nodejs.org/) (versi LTS terbaru)
+- [MongoDB](https://www.mongodb.com/) (pastikan service mongodb sudah berjalan secara lokal di port `27017`)
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+### 1. Jalankan Backend (Express Server)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Masuk ke direktori backend:
+   ```bash
+   cd backend
+   ```
+2. Instal semua dependensi:
+   ```bash
+   npm install
+   ```
+3. Buat file `.env` di dalam folder `backend/` dan isi konfigurasinya:
+   ```env
+   PORT=5001
+   MONGODB_URI=mongodb://127.0.0.1:27017/geomitigasi
+   ```
+4. Jalankan seeder untuk memasukkan data awal ke MongoDB:
+   ```bash
+   node seeder.js
+   ```
+5. Jalankan server backend dalam mode development:
+   ```bash
+   npm run J
+   ```
+   *(Server akan berjalan di http://localhost:5001)*
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+### 2. Jalankan Frontend (Next.js Client)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Kembali ke root direktori utama project:
+   ```bash
+   cd ..
+   ```
+2. Instal semua dependensi frontend:
+   ```bash
+   npm install
+   ```
+3. Buat file `.env.local` di root direktori project dan isi konfigurasinya:
+   ```env
+   NEXT_PUBLIC_API_URL=http://localhost:5001/api
+   ```
+4. Jalankan server frontend dalam mode development:
+   ```bash
+   npm run dev
+   ```
+   *(Aplikasi frontend dapat diakses melalui browser di http://localhost:3000)*
