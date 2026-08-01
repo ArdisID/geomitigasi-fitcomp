@@ -2,6 +2,7 @@
 
 import { Lock, Shield, UserCircle, Users } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LanguageToggle } from "@/components/ui/language-toggle";
 import { cn } from "@/lib/utils";
+import { loginUser } from "@/lib/api"; // Import fungsi API login kita
 
 type UserRole = "citizen" | "bpbd" | "admin";
 
@@ -21,6 +23,10 @@ const roles: { id: UserRole; label: string; icon: typeof Users }[] = [
 export function LoginForm() {
   const [role, setRole] = useState<UserRole>("bpbd");
   const [remember, setRemember] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const router = useRouter();
 
   const emailPlaceholder =
     role === "citizen"
@@ -28,6 +34,39 @@ export function LoginForm() {
       : role === "bpbd"
         ? "officer@bpbd.go.id"
         : "admin@agency.go.id";
+
+  // Handler Submit Form Login ke Backend Express
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+
+    const form = e.currentTarget;
+    const email = (form.elements.namedItem("email") as HTMLInputElement).value;
+    const password = (form.elements.namedItem("password") as HTMLInputElement).value;
+
+    try {
+      // 1. Tembak API Backend POST /api/auth/login
+      const res = await loginUser({ email, password });
+
+      // 2. Simpan token & data user ke localStorage browser
+      localStorage.setItem("token", res.token);
+      localStorage.setItem("user", JSON.stringify(res.user));
+
+      // 3. Pindahkan halaman (Redirect) sesuai Role dari Backend:
+      if (res.user.role === "admin") {
+        router.push("/admin");
+      } else if (res.user.role === "pegawai") {
+        router.push("/pegawai");
+      } else {
+        router.push("/dashboard");
+      }
+    } catch (err: any) {
+      setError(err.message || "Gagal login!");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="flex w-full max-w-md flex-col">
@@ -79,7 +118,14 @@ export function LoginForm() {
           </div>
         </div>
 
-        <form className="space-y-5" action="/dashboard">
+        {/* Form Alert Error jika Gagal Login */}
+        {error && (
+          <div className="mb-4 rounded-lg bg-danger/10 p-3 text-xs text-danger font-medium border border-danger/20">
+            {error}
+          </div>
+        )}
+
+        <form className="space-y-5" onSubmit={handleSubmit}>
           <div className="space-y-2">
             <Label htmlFor="email">Email Address</Label>
             <Input
@@ -124,8 +170,12 @@ export function LoginForm() {
             </Link>
           </div>
 
-          <Button type="submit" className="h-11 w-full rounded-lg text-sm font-semibold">
-            Sign In
+          <Button
+            type="submit"
+            disabled={loading}
+            className="h-11 w-full rounded-lg text-sm font-semibold"
+          >
+            {loading ? "Signing In..." : "Sign In"}
           </Button>
 
           <Button

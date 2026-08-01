@@ -1,11 +1,13 @@
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
+const bcrypt = require('bcryptjs');
 
 // Import semua Model
 const FloodZone = require('./models/Floodzone');
 const CitizenReport = require('./models/CitizenReport');
 const InfrastructureAsset = require('./models/InfrastructureAsset');
 const Alert = require('./models/Alert');
+const User = require('./models/user');
 
 dotenv.config();
 
@@ -88,6 +90,24 @@ const alerts = [
     }
 ];
 
+const passwordAdmin = bcrypt.hashSync('admin', 10);
+const passwordBPBD = bcrypt.hashSync('BPBD', 10);
+
+const users = [
+    {
+        name: 'Admin',
+        email: 'admin@gmail.com',
+        password: passwordAdmin,
+        role: 'admin'
+    },
+    {
+        name: 'Petugas BPBD',
+        email: 'BPBD@gmail.com',
+        password: passwordBPBD,
+        role: 'pegawai'
+    }
+]
+
 // Fungsi untuk masukin data
 const seedDB = async () => {
     try {
@@ -99,6 +119,7 @@ const seedDB = async () => {
         await CitizenReport.deleteMany();
         await InfrastructureAsset.deleteMany();
         await Alert.deleteMany();
+        await User.deleteMany();
         console.log('🗑️  Data lama dihapus');
 
         // Masukkan data baru
@@ -106,6 +127,7 @@ const seedDB = async () => {
         await CitizenReport.insertMany(citizenReports);
         await InfrastructureAsset.insertMany(infrastructureAssets);
         await Alert.insertMany(alerts);
+        await User.insertMany(users);
         console.log('✅ Data baru berhasil dimasukkan!');
 
         process.exit(0);

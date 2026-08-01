@@ -13,6 +13,8 @@ const PORT = process.env.PORT || 5001;
 app.use(cors());
 app.use(express.json());
 
+const authRoutes = require('./routes/authRoutes');
+
 const floodZoneRoutes = require('./routes/floodZoneRoutes');
 
 const reportRoutes = require('./routes/reportRoutes');
@@ -20,6 +22,8 @@ const reportRoutes = require('./routes/reportRoutes');
 const infrastructureRoutes = require('./routes/infrastructureRoutes');
 
 const alertRoutes = require('./routes/alertRoutes');
+
+app.use('/api/auth', authRoutes);
 
 app.use('/api/flood-zones', floodZoneRoutes);
 

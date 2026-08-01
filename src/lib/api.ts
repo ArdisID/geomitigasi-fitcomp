@@ -83,4 +83,17 @@ export async function getAlerts() {
     return res.json();
 }
 
+// ===== AUTHENTICATION =====
+export async function loginUser(data: Record<string, unknown>) {
+    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    });
+    if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.message || 'Gagal login! Periksa email dan password.');
+    }
+    return res.json();
+}
 
